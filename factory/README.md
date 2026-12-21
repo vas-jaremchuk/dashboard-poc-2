@@ -17,6 +17,8 @@ GitHub issue (labels "factory" + "p1".."p5", "Depends on: #n")
 | File | What it does |
 |---|---|
 | `factory/setup.sh` | `pnpm install --frozen-lockfile`, `.env.local` from `.env.example` |
+| `factory/previous.sh` | Puts the code of the previous version into `.factory/previous/` (git-ignored) as reference. Reads `PREVIOUS_REPO`, by default `../dashboard-poc` |
+| `factory/previous.md` | Guide for the agents: what to reuse from it, ticket by ticket, and what must change |
 | `factory/check.sh` | Biome lint, typecheck, Vitest, `next build` |
 | `factory/run.py` | The loop |
 | `factory/progress.py` | Status comment, plan and questions on the GitHub issue |

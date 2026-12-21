@@ -3,7 +3,8 @@
 
 For each open issue with the `factory` label, lowest number first:
   0. skip it while an issue it depends on ("Depends on: #n" in the body) is still open
-  1. branch `ai/issue-<n>` from origin/main, then factory/setup.sh (pnpm install)
+  1. branch `ai/issue-<n>` from origin/main, then factory/setup.sh (pnpm install) and factory/previous.sh
+     (code of the previous version, for reference)
   2. the agent plans (posted as an issue comment), then implements the issue (non-interactive);
      when it needs a human decision it asks on the issue and the loop waits for the reply
   3. factory/check.sh locally; failures go back to the agent (MAX_FIX rounds)
@@ -214,6 +215,8 @@ Drizzle, email via Resend, hosted on Vercel).
 Before changing anything, read AGENTS.md, docs/spec.md and the parts of docs/tickets.md the task touches,
 and follow them. For public dashboard pages also read factory/design/README.md and build to the views in
 factory/design/expected (where a picture and docs/spec.md differ, docs/spec.md wins).
+If .factory/previous/src exists, it holds the code of the previous version: read factory/previous.md first
+and start from the old files it names for this ticket. The new docs win over the old code.
 Environment: Node and pnpm on the host, dependencies installed (`pnpm install` done).
   - Scripts: `pnpm lint|typecheck|test|build`; everything: `factory/check.sh`
     (or `factory/check.sh lint|types|test|build`)
@@ -304,7 +307,8 @@ def review_prompt(issue, diff, context=None):
     return f"""{BASE_RULES}
 
 Review the current changes for issue #{issue['number']}: {issue['title']} as a strict reviewer.
-Check every item of the issue's acceptance list; the "Applies to every ticket" rules in AGENTS.md;
+Check every item of the issue's acceptance list; that code taken from the previous version follows the
+new rules (factory/previous.md); the "Applies to every ticket" rules in AGENTS.md;
 tables defined only in src/db/schema.ts with a generated migration in drizzle/; tests for new
 behaviour; access control (admin pages need an admin session, viewers see only published dashboards
 they have access to); public pages match the views in factory/design/expected; secrets only from env and listed in .env.example; docs/spec.md updated when
@@ -336,6 +340,10 @@ def setup_env():
     r = run(["factory/setup.sh"], check=False, timeout=3600)
     if r.returncode != 0:
         raise SystemExit(f"factory/setup.sh failed:\n{(r.stdout + r.stderr)[-3000:]}")
+    log("factory/previous.sh (code of the previous version)")
+    r = run(["factory/previous.sh"], check=False, timeout=300)
+    if r.returncode != 0:
+        raise SystemExit(f"factory/previous.sh failed:\n{(r.stdout + r.stderr)[-3000:]}")
 
 
 def changed_files():

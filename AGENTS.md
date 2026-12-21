@@ -29,6 +29,7 @@ RD-01 to RD-14 and a final check in `docs/tickets.md` (one GitHub issue each).
 | `src/lib/` | Server-side modules: email, sessions, access codes, utilization, and so on. |
 | `docs/` | `spec.md` (technical specification), `tickets.md` (tickets with acceptance criteria). |
 | `factory/` | The issue → PR loop. Do not edit. |
+| `factory/previous.md` | What to reuse from the previous version of the app. Its code is in `.factory/previous/src` when the factory runs. |
 | `factory/design/` | What the public dashboard should look like. Start with its `README.md`. Do not edit. |
 
 ## Applies to every ticket
