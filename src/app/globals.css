@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* Colours of the public dashboard, from factory/design/expected/styles.css. */
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+
+  --color-page: #fcfcfc;
+  --color-card: #ffffff;
+  --color-line: #e5e5e5;
+  --color-control: #d9d9d9;
+  --color-ink: #0d0d0d;
+  --color-muted: #5d5d5d;
+  --color-subtle: #f3f3f3;
+  --color-focus: #2c67c5;
+
+  --color-development: #41796d;
+  --color-strategy: #a5c8be;
+  --color-positive: #2c6732;
+  --color-negative: #b3261e;
+
+  --color-completed: #e5f4e6;
+  --color-completed-ink: #2c6732;
+  --color-in-progress: #e6effb;
+  --color-in-progress-ink: #1f4f9c;
+  --color-upcoming: #f2f2f2;
+  --color-upcoming-ink: #0d0d0d;
+}

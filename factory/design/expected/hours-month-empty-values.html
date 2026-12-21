@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Hours &amp; Retainer Overview (expected view)</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="dashboard">
+      <header class="identity">
+        <img src="../assets/sample-logo.svg" alt="">
+        <div><h1>Website Support Dashboard</h1><p>Example Client</p></div>
+      </header>
+      <nav class="widget-tabs" aria-label="Widgets">
+        <a href="hours-week.html" aria-current="page">Hours</a>
+        <a href="status.html">Status</a>
+        <a href="releases.html">Releases</a>
+        <a href="reports.html">Reports</a>
+      </nav>
+      <section class="widget">
+        <h2>Hours &amp; Retainer Overview</h2>
+        <nav class="period-tabs" aria-label="Period type"><a href="hours-week.html">Week</a><a href="hours-month.html" aria-current="page">Month</a><a href="hours-quarter.html">Quarter</a></nav>
+        <div class="picker"><span>Period</span>
+          <span class="picker-control"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg><b>November 2026</b><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div>
+        <dl class="tiles"><div class="tile"><dt>Total Hours</dt><dd>120 h</dd></div><div class="tile"><dt>Development</dt><dd>120 h</dd></div><div class="tile"><dt>Strategy &amp; Design</dt><dd>—</dd></div></dl>
+        <div class="bar"><i class="dev" style="width:100.00%"></i></div>
+        <div class="legend"><span>Development</span><span>Strategy &amp; Design</span></div>
+        <div class="retainer">
+          <h3>Monthly Retainer Overview</h3>
+          <dl><div><dt>Hours purchased</dt><dd>400 h</dd></div><div><dt>Additional approved hours</dt><dd>—</dd></div><div><dt>Available</dt><dd>—</dd></div><div><dt>Used</dt><dd>120 h</dd></div></dl>
+          <dl class="summary"><div><dt>Remaining</dt><dd>—</dd></div><div><dt>Utilization</dt><dd>—</dd></div></dl>
+          <div class="bar"><i class="used" style="width:0.0%"></i></div>
+        </div>
+
+      </section>
+    </main>
+  </body>
+</html>

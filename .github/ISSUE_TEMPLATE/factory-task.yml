@@ -1,0 +1,22 @@
+name: Factory task
+description: A PR-sized task for the factory (Claude Code / Cursor / OpenCode agent)
+labels: [factory]
+body:
+  - type: input
+    id: area
+    attributes: { label: Area, description: "Part of the app, e.g. admin/dashboards, public dashboard, db" }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What, description: "Exact behaviour, names, fields. The agent sees only this issue, AGENTS.md and docs/." }
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: Why }
+  - type: textarea
+    id: acceptance
+    attributes: { label: Acceptance, description: "Checklist the review pass verifies one by one", value: "- [ ] \n- [ ] factory/check.sh passes" }
+    validations: { required: true }
+  - type: input
+    id: depends
+    attributes: { label: Depends on, description: "Write as: Depends on: #12, #13" }
