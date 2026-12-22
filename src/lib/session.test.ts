@@ -7,10 +7,18 @@ import {
   adminSessionCookieOptions,
   clearAdminSessionCookie,
   createAdminSessionToken,
+  createViewerSessionToken,
   getAdminSession,
+  getViewerSession,
   requireAdminSession,
   setAdminSessionCookie,
+  setViewerSessionCookie,
+  VIEWER_SESSION_COOKIE,
+  VIEWER_SESSION_MAX_TTL_SECONDS,
   verifyAdminSessionToken,
+  verifyViewerSessionToken,
+  viewerSessionCookieOptions,
+  viewerSessionMaxAge,
 } from "./session";
 
 const mocks = vi.hoisted(() => ({
@@ -251,5 +259,162 @@ describe("requireAdminSession", () => {
 
     await expect(requireAdminSession(deps)).rejects.toThrow("NEXT_REDIRECT:/admin/login");
     expect(mocks.redirect).toHaveBeenCalledWith("/admin/login");
+  });
+});
+
+describe("viewer session token", () => {
+  const NOW = new Date("2026-12-20T10:00:00.000Z");
+  const EXPIRES_AT = new Date("2026-12-21T10:00:00.000Z");
+
+  it("round-trips the email, role, dashboard ID and code expiry", async () => {
+    const token = await createViewerSessionToken(
+      { email: "Viewer@Organogenesis.com", dashboardId: "dash-1", expiresAt: EXPIRES_AT },
+      { secret: mocks.secret, now: NOW },
+    );
+    const session = await verifyViewerSessionToken(token, { secret: mocks.secret, now: NOW });
+
+    expect(session).toEqual({
+      email: "viewer@organogenesis.com",
+      role: "viewer",
+      dashboardId: "dash-1",
+      expiresAt: EXPIRES_AT,
+    });
+  });
+
+  it("uses the code's expiry and caps a later expiry at 24 hours from now", async () => {
+    const farFuture = new Date(NOW.getTime() + 48 * 60 * 60 * 1000);
+    const token = await createViewerSessionToken(
+      { email: "viewer@organogenesis.com", dashboardId: "dash-1", expiresAt: farFuture },
+      { secret: mocks.secret, now: NOW },
+    );
+    const payload = decodeJwt(token);
+
+    expect(VIEWER_SESSION_MAX_TTL_SECONDS).toBe(86_400);
+    expect(payload.exp).toBe(Math.floor(NOW.getTime() / 1000) + VIEWER_SESSION_MAX_TTL_SECONDS);
+  });
+
+  it("rejects a token after the code expiry", async () => {
+    const token = await createViewerSessionToken(
+      { email: "viewer@organogenesis.com", dashboardId: "dash-1", expiresAt: EXPIRES_AT },
+      { secret: mocks.secret, now: NOW },
+    );
+
+    const justBefore = new Date(EXPIRES_AT.getTime() - 1000);
+    const after = new Date(EXPIRES_AT.getTime() + 1000);
+    expect(await verifyViewerSessionToken(token, { secret: mocks.secret, now: justBefore })).not.toBeNull();
+    expect(await verifyViewerSessionToken(token, { secret: mocks.secret, now: after })).toBeNull();
+  });
+
+  it("rejects an admin token, a missing dashboard ID and a wrong secret", async () => {
+    const adminToken = await createAdminSessionToken("admin@example.com", {
+      secret: mocks.secret,
+      now: NOW,
+    });
+    const noDashboardToken = await new SignJWT({
+      email: "viewer@example.com",
+      role: "viewer",
+    })
+      .setProtectedHeader({ alg: "HS256" })
+      .setIssuedAt()
+      .setExpirationTime("1h")
+      .sign(new TextEncoder().encode(mocks.secret));
+    const otherSecretToken = await createViewerSessionToken(
+      { email: "viewer@organogenesis.com", dashboardId: "dash-1", expiresAt: EXPIRES_AT },
+      { secret: "another-secret-another-secret-1234", now: NOW },
+    );
+
+    expect(await verifyViewerSessionToken(adminToken, { secret: mocks.secret, now: NOW })).toBeNull();
+    expect(await verifyViewerSessionToken(noDashboardToken, { secret: mocks.secret, now: NOW })).toBeNull();
+    expect(await verifyViewerSessionToken(otherSecretToken, { secret: mocks.secret, now: NOW })).toBeNull();
+  });
+
+  it("rejects a viewer token from the admin verifier", async () => {
+    const token = await createViewerSessionToken(
+      { email: "viewer@organogenesis.com", dashboardId: "dash-1", expiresAt: EXPIRES_AT },
+      { secret: mocks.secret, now: NOW },
+    );
+
+    expect(await verifyAdminSessionToken(token, { secret: mocks.secret, now: NOW })).toBeNull();
+  });
+
+  it("rejects an empty token", async () => {
+    expect(await verifyViewerSessionToken("", { secret: mocks.secret })).toBeNull();
+  });
+});
+
+describe("viewer session cookie", () => {
+  const NOW = new Date("2026-12-20T10:00:00.000Z");
+
+  it("is HTTP-only, same-site, path-wide and capped at 24 hours by default", () => {
+    expect(viewerSessionCookieOptions()).toEqual({
+      httpOnly: true,
+      sameSite: "lax",
+      secure: false,
+      path: "/",
+      maxAge: VIEWER_SESSION_MAX_TTL_SECONDS,
+    });
+  });
+
+  it("is secure in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+
+    expect(viewerSessionCookieOptions().secure).toBe(true);
+  });
+
+  it("computes the remaining lifetime from the code expiry and caps it at 24 hours", () => {
+    expect(viewerSessionMaxAge(new Date(NOW.getTime() + 6 * 60 * 60 * 1000), NOW)).toBe(21_600);
+    expect(viewerSessionMaxAge(new Date(NOW.getTime() + 48 * 60 * 60 * 1000), NOW)).toBe(86_400);
+    expect(viewerSessionMaxAge(new Date(NOW.getTime() - 1000), NOW)).toBe(0);
+  });
+
+  it("sets a code-bound viewer cookie scoped to the dashboard", async () => {
+    const expiresAt = new Date(NOW.getTime() + 6 * 60 * 60 * 1000);
+    await setViewerSessionCookie({
+      email: "viewer@organogenesis.com",
+      dashboardId: "dash-1",
+      expiresAt,
+      now: NOW,
+    });
+
+    expect(mocks.cookieStore.set).toHaveBeenCalledTimes(1);
+    const [name, value, options] = mocks.cookieStore.set.mock.calls[0] as [string, string, unknown];
+
+    expect(name).toBe(VIEWER_SESSION_COOKIE);
+    expect(options).toMatchObject({
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 21_600,
+    });
+    expect(await verifyViewerSessionToken(value, { secret: mocks.secret, now: NOW })).toEqual({
+      email: "viewer@organogenesis.com",
+      role: "viewer",
+      dashboardId: "dash-1",
+      expiresAt,
+    });
+  });
+
+  it("reads a valid viewer session from the cookie", async () => {
+    const token = await createViewerSessionToken(
+      {
+        email: "viewer@organogenesis.com",
+        dashboardId: "dash-1",
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+      { secret: mocks.secret },
+    );
+    mocks.cookieStore.get.mockReturnValue({ name: VIEWER_SESSION_COOKIE, value: token });
+
+    const session = await getViewerSession();
+
+    expect(mocks.cookieStore.get).toHaveBeenCalledWith(VIEWER_SESSION_COOKIE);
+    expect(session?.email).toBe("viewer@organogenesis.com");
+    expect(session?.dashboardId).toBe("dash-1");
+  });
+
+  it("returns null when the viewer cookie is missing", async () => {
+    mocks.cookieStore.get.mockReturnValue(undefined);
+
+    expect(await getViewerSession()).toBeNull();
   });
 });

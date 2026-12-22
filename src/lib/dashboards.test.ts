@@ -44,6 +44,7 @@ function makeRecord(overrides: Partial<DashboardRecord> = {}): DashboardRecord {
     name: "Organogenesis",
     clientName: "Organogenesis Inc.",
     logoUrl: null,
+    domains: [],
     allowedDomains: ["organogenesis.com"],
     published: true,
     enabledWidgets: ["hours", "status", "releases", "reports"],

@@ -17,6 +17,13 @@ export const INVALID_LINK_MESSAGE = "That link is not valid. It may have expired
 /** Query value on /admin/login that shows the magic-link refusal message. */
 export const SIGN_IN_LINK_ERROR_PARAM = "link";
 
+/** Prompt shown on a published dashboard before a viewer has a session for it. */
+export const VIEWER_SIGN_IN_PROMPT =
+  "Enter your email to view this dashboard. We will send you a 6-digit code and a magic link.";
+
+/** Heading on the viewer code-entry page. */
+export const VIEWER_CODE_HEADING = "Enter your access code";
+
 /** Field error when adding an address outside ADMIN_EMAIL_DOMAINS. */
 export const ADMIN_DOMAIN_MESSAGE = "Enter an email address on an admin domain.";
 

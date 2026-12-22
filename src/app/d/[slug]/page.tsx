@@ -7,7 +7,8 @@ import {
 } from "@/lib/dashboard-messages";
 import { getDashboardBySlug } from "@/lib/dashboards";
 import { resolvePublicDashboardView, resolveSelectedWidget } from "@/lib/public-dashboard";
-import { getAdminSession } from "@/lib/session";
+import { getAdminSession, getViewerSession } from "@/lib/session";
+import { ViewerEmailForm } from "./viewer-access";
 import { DashboardIdentity, PublicWidget, WidgetTabs } from "./widgets";
 
 // Rendered per request so builds work without DATABASE_URL and publishing changes show immediately.
@@ -21,9 +22,15 @@ export default async function PublicDashboardPage({
   searchParams: Promise<{ widget?: string | string[] }>;
 }) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
-  const [dashboard, adminSession] = await Promise.all([getDashboardBySlug(slug), getAdminSession()]);
+  const [dashboard, adminSession, viewerSession] = await Promise.all([
+    getDashboardBySlug(slug),
+    getAdminSession(),
+    getViewerSession(),
+  ]);
   const view = resolvePublicDashboardView(dashboard, {
     adminEmail: adminSession?.email ?? null,
+    viewerDashboardId: viewerSession?.dashboardId ?? null,
+    viewerEmail: viewerSession?.email ?? null,
   });
 
   if (view.kind === "not-available") {
@@ -31,6 +38,21 @@ export default async function PublicDashboardPage({
       <main className="flex min-h-screen flex-col items-center justify-center bg-page px-6 text-center font-sans text-ink antialiased">
         <h1 className="text-2xl font-semibold">Dashboard not available</h1>
         <p className="mt-2 text-muted">{DASHBOARD_NOT_AVAILABLE_MESSAGE}</p>
+      </main>
+    );
+  }
+
+  if (view.kind === "email-form") {
+    return (
+      <main className="min-h-screen bg-page px-6 py-10 font-sans text-ink antialiased">
+        <div className="mx-auto max-w-[1024px]">
+          <div className="rounded-[20px] border border-line bg-card px-8 pt-7 pb-8">
+            <DashboardIdentity dashboard={view.dashboard} />
+            <div className="max-w-md pt-7">
+              <ViewerEmailForm slug={view.dashboard.slug} />
+            </div>
+          </div>
+        </div>
       </main>
     );
   }

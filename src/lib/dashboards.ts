@@ -153,6 +153,7 @@ export interface DashboardRecord {
   name: string;
   clientName: string;
   logoUrl: string | null;
+  domains: string[];
   allowedDomains: string[];
   published: boolean;
   enabledWidgets: string[];
@@ -210,6 +211,7 @@ const dashboardColumns = {
   name: dashboards.name,
   clientName: dashboards.clientName,
   logoUrl: dashboards.logoUrl,
+  domains: dashboards.domains,
   allowedDomains: dashboards.allowedDomains,
   published: dashboards.published,
   enabledWidgets: dashboards.enabledWidgets,
