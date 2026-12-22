@@ -7,22 +7,35 @@ export type WidgetKey = (typeof WIDGET_KEYS)[number];
 
 export interface WidgetDefinition {
   key: WidgetKey;
+  /** Full widget name for the admin area (docs/spec.md, "Admin area > Widgets"). */
   label: string;
+  /** Short public dashboard tab label (docs/spec.md, "Widgets"). */
+  tabLabel: string;
+  /** Public dashboard section heading (factory/design/expected). */
+  heading: string;
 }
 
 export const WIDGET_DEFINITIONS: readonly WidgetDefinition[] = [
-  { key: "hours", label: "Hours & Retainer" },
-  { key: "status", label: "Status Updates" },
-  { key: "releases", label: "Releases" },
-  { key: "reports", label: "Reports & Documentation" },
+  {
+    key: "hours",
+    label: "Hours & Retainer",
+    tabLabel: "Hours",
+    heading: "Hours & Retainer Overview",
+  },
+  {
+    key: "status",
+    label: "Status Updates",
+    tabLabel: "Status",
+    heading: "Status Updates & Planned Work",
+  },
+  { key: "releases", label: "Releases", tabLabel: "Releases", heading: "Releases" },
+  {
+    key: "reports",
+    label: "Reports & Documentation",
+    tabLabel: "Reports",
+    heading: "Reports & Documentation",
+  },
 ];
-
-const WIDGET_LABELS: Record<WidgetKey, string> = {
-  hours: "Hours & Retainer",
-  status: "Status Updates",
-  releases: "Releases",
-  reports: "Reports & Documentation",
-};
 
 export function isWidgetKey(value: string): value is WidgetKey {
   return (WIDGET_KEYS as readonly string[]).includes(value);
@@ -36,5 +49,8 @@ export function canonicalWidgets(values: readonly string[]): WidgetKey[] {
 
 /** The widgets a viewer sees: switched-on ones, always in the fixed order. */
 export function visibleWidgets(enabled: readonly string[]): WidgetDefinition[] {
-  return canonicalWidgets(enabled).map((key) => ({ key, label: WIDGET_LABELS[key] }));
+  const visible = new Set(canonicalWidgets(enabled));
+  return WIDGET_DEFINITIONS.filter((widget) => visible.has(widget.key)).map((widget) => ({
+    ...widget,
+  }));
 }
