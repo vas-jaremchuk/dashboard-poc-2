@@ -160,6 +160,7 @@ widget_weeks.data holds {"development": number or null, "strategy_design": numbe
 
 | Route | Purpose |
 | :---- | :---- |
+| /admin | Admin landing page after sign-in (redirects to /admin/login without a session) |
 | /admin/login | Admin email and code entry |
 | /admin/dashboards | Dashboard list, create |
 | /admin/dashboards/[id] | Settings, allowed domains, widget switches, Published switch, delete |
