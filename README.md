@@ -36,6 +36,21 @@ doesn't need it.
 | `pnpm db:migrate` | Apply migrations to `DATABASE_URL` |
 | `pnpm db:studio` | Drizzle Studio |
 
+## Database
+
+All tables are defined in `src/db/schema.ts` (Drizzle) and follow docs/spec.md, "Data model".
+Migrations are SQL files in `drizzle/`, committed with the code.
+
+- **Change the schema:** edit `src/db/schema.ts`, then run `pnpm db:generate`. This creates the next
+  numbered migration in `drizzle/` without needing a database connection. Commit the generated files;
+  do not edit them by hand.
+- **Apply migrations to Neon:** run `DATABASE_URL=postgresql://... pnpm db:migrate` (or export
+  `DATABASE_URL` in the shell first). The Neon connection string comes from the Vercel Marketplace
+  integration or the Neon console. `drizzle-kit` does not read `.env.local`, so pass the variable
+  explicitly or load it into the shell; the migration command is the same one used after deployment.
+- `next build` and the other checks do not need `DATABASE_URL`; only pages that query the database at
+  request time do.
+
 ## Deploying (done once by a person, part of RD-01)
 
 1. Import the GitHub repository into Vercel as a new project (framework: Next.js). Production deploys
