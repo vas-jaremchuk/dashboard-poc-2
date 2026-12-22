@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { WIDGET_PLACEHOLDER_MESSAGE } from "@/lib/dashboard-messages";
+import type { PublicDashboardSummary } from "@/lib/public-dashboard";
+import type { WidgetDefinition, WidgetKey } from "@/lib/widgets";
+
+export function DashboardIdentity({ dashboard }: { dashboard: PublicDashboardSummary }) {
+  return (
+    <header className="flex items-center gap-[14px] border-b border-line pb-6">
+      {dashboard.logoUrl ? (
+        // biome-ignore lint/performance/noImgElement: logo URLs point at arbitrary admin-entered hosts, so next/image optimisation cannot be configured per host.
+        <img
+          src={dashboard.logoUrl}
+          alt={`${dashboard.name} logo`}
+          className="h-12 w-12 shrink-0 object-contain"
+        />
+      ) : null}
+      <div>
+        <h1 className="text-[22px] leading-[1.25] font-semibold tracking-[-0.01em]">{dashboard.name}</h1>
+        <p className="text-muted">{dashboard.clientName}</p>
+      </div>
+    </header>
+  );
+}
+
+export function WidgetTabs({
+  slug,
+  widgets,
+  selectedKey,
+}: {
+  slug: string;
+  widgets: readonly WidgetDefinition[];
+  selectedKey: WidgetKey | null;
+}) {
+  return (
+    <nav aria-label="Widgets" className="grid auto-cols-fr grid-flow-col gap-2 border-b border-line py-4">
+      {widgets.map((widget) => {
+        const selected = widget.key === selectedKey;
+        return (
+          <Link
+            key={widget.key}
+            href={`/d/${slug}?widget=${widget.key}`}
+            aria-current={selected ? "page" : undefined}
+            className={`rounded-full px-4 py-[9px] text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+              selected ? "bg-ink text-white" : "text-muted hover:bg-subtle"
+            }`}
+          >
+            {widget.tabLabel}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function WidgetPlaceholder() {
+  return <p className="mt-4 text-muted">{WIDGET_PLACEHOLDER_MESSAGE}</p>;
+}
+
+/**
+ * The content of one switched-on widget. RD-11 (Hours), RD-12 (Status), RD-13 (Releases) and RD-14
+ * (Reports) replace the placeholder in the matching branch, leaving the page's access, header, tab
+ * order and selection alone.
+ */
+function WidgetContent({ widgetKey }: { widgetKey: WidgetKey }) {
+  switch (widgetKey) {
+    case "hours":
+      return <WidgetPlaceholder />;
+    case "status":
+      return <WidgetPlaceholder />;
+    case "releases":
+      return <WidgetPlaceholder />;
+    case "reports":
+      return <WidgetPlaceholder />;
+  }
+}
+
+export function PublicWidget({ widget }: { widget: WidgetDefinition }) {
+  return (
+    <section className="pt-7">
+      <h2 className="text-xl leading-[1.3] font-semibold tracking-[-0.01em]">{widget.heading}</h2>
+      <WidgetContent widgetKey={widget.key} />
+    </section>
+  );
+}

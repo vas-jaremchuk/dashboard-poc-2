@@ -37,6 +37,9 @@ export const DASHBOARD_NOT_AVAILABLE_MESSAGE = "This dashboard is not available.
 /** Shown on a published dashboard when the admin has switched every widget off. */
 export const NO_VISIBLE_WIDGETS_MESSAGE = "No widgets are switched on for this dashboard.";
 
+/** Placeholder shown in each switched-on public widget until RD-11 to RD-14 build its content. */
+export const WIDGET_PLACEHOLDER_MESSAGE = "This widget will show data here soon.";
+
 /** Label of the banner shown when a signed-in admin opens a dashboard (docs/tickets.md, RD-07). */
 export const PREVIEW_BANNER_LABEL = "Preview";
 
