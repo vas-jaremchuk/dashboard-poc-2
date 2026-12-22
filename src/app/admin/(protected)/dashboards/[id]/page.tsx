@@ -23,7 +23,8 @@ export default async function DashboardSettingsPage({ params }: { params: Promis
           <div>
             <h1 className="text-2xl font-semibold">{dashboard.name}</h1>
             <p className="mt-1 text-sm text-gray-600">
-              {dashboard.clientName} · /d/{dashboard.slug} ·{" "}
+              {dashboard.clientName} · /d/{dashboard.slug}
+              {dashboard.domains.length > 0 ? ` · ${dashboard.domains.join(", ")}` : ""} ·{" "}
               {dashboard.published ? "Published" : "Unpublished"}
             </p>
           </div>
@@ -55,6 +56,7 @@ export default async function DashboardSettingsPage({ params }: { params: Promis
               name: dashboard.name,
               clientName: dashboard.clientName,
               slug: dashboard.slug,
+              domains: dashboard.domains.join("\n"),
               allowedDomains: dashboard.allowedDomains.join("\n"),
               logoUrl: dashboard.logoUrl ?? "",
             }}

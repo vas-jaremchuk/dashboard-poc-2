@@ -7,6 +7,7 @@ export interface DashboardFormValues {
   name: string;
   clientName: string;
   slug: string;
+  domains: string;
   allowedDomains: string;
   logoUrl: string;
 }
@@ -15,6 +16,7 @@ export const emptyDashboardFormValues: DashboardFormValues = {
   name: "",
   clientName: "",
   slug: "",
+  domains: "",
   allowedDomains: "",
   logoUrl: "",
 };

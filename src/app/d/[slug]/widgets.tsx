@@ -23,11 +23,12 @@ export function DashboardIdentity({ dashboard }: { dashboard: PublicDashboardSum
 }
 
 export function WidgetTabs({
-  slug,
+  dashboardPath,
   widgets,
   selectedKey,
 }: {
-  slug: string;
+  /** `/` on the dashboard's own domain, otherwise `/d/[slug]`. */
+  dashboardPath: string;
   widgets: readonly WidgetDefinition[];
   selectedKey: WidgetKey | null;
 }) {
@@ -38,7 +39,7 @@ export function WidgetTabs({
         return (
           <Link
             key={widget.key}
-            href={`/d/${slug}?widget=${widget.key}`}
+            href={`${dashboardPath}?widget=${widget.key}`}
             aria-current={selected ? "page" : undefined}
             className={`rounded-full px-4 py-[9px] text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
               selected ? "bg-ink text-white" : "text-muted hover:bg-subtle"

@@ -1,7 +1,7 @@
 // Dashboard management rules (docs/spec.md, "Admin area > Dashboards" and "Admin area > Widgets"):
 // listing, creating, editing, publishing, widget switches, published lookup and deleting. The
 // dependencies are injectable so the rules can be unit-tested without Neon.
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, arrayContains, arrayOverlaps, asc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { dashboards } from "@/db/schema";
@@ -10,7 +10,9 @@ import {
   DASHBOARD_NAME_REQUIRED_MESSAGE,
   DASHBOARD_NOT_FOUND_MESSAGE,
   DASHBOARD_TEXT_TOO_LONG_MESSAGE,
+  DOMAIN_TAKEN_MESSAGE,
   INVALID_ALLOWED_DOMAIN_MESSAGE,
+  INVALID_DASHBOARD_DOMAIN_MESSAGE,
   INVALID_DASHBOARD_SETTINGS_MESSAGE,
   INVALID_LOGO_URL_MESSAGE,
   INVALID_SLUG_MESSAGE,
@@ -51,8 +53,8 @@ export const dashboardSlugSchema = z
       .regex(SLUG_PATTERN, { error: INVALID_SLUG_MESSAGE }),
   );
 
-/** Parses allowed viewer domains from textarea/input text. Returns null when any token is invalid. */
-export function parseAllowedDomains(raw: string): string[] | null {
+/** Parses a comma/whitespace-separated domain list. Returns null when any token is invalid. */
+function parseDomainList(raw: string): string[] | null {
   const tokens = raw
     .split(/[\s,]+/)
     .map((token) => token.trim())
@@ -73,6 +75,21 @@ export function parseAllowedDomains(raw: string): string[] | null {
   return result;
 }
 
+/** Parses allowed viewer domains from textarea/input text. Returns null when any token is invalid. */
+export function parseAllowedDomains(raw: string): string[] | null {
+  return parseDomainList(raw);
+}
+
+/** Parses a dashboard's own domains from textarea/input text. Returns null when any token is invalid. */
+export function parseDashboardDomains(raw: string): string[] | null {
+  return parseDomainList(raw);
+}
+
+/** Normalises a request host (lower-case, no port, no trailing dot) for domain matching. */
+export function normalizeRequestHost(rawHost: string): string {
+  return rawHost.trim().toLowerCase().replace(/:\d+$/, "").replace(/\.+$/, "");
+}
+
 function isValidLogoUrl(value: string): boolean {
   try {
     const url = new URL(value);
@@ -86,6 +103,15 @@ const allowedDomainsFieldSchema = z.string().transform((raw, ctx) => {
   const domains = parseAllowedDomains(raw);
   if (domains === null) {
     ctx.addIssue({ code: "custom", message: INVALID_ALLOWED_DOMAIN_MESSAGE });
+    return z.NEVER;
+  }
+  return domains;
+});
+
+const domainsFieldSchema = z.string().transform((raw, ctx) => {
+  const domains = parseDashboardDomains(raw);
+  if (domains === null) {
+    ctx.addIssue({ code: "custom", message: INVALID_DASHBOARD_DOMAIN_MESSAGE });
     return z.NEVER;
   }
   return domains;
@@ -105,6 +131,7 @@ export const dashboardDetailsSchema = z.object({
   name: requiredTextSchema(DASHBOARD_NAME_REQUIRED_MESSAGE),
   clientName: requiredTextSchema(CLIENT_NAME_REQUIRED_MESSAGE),
   slug: dashboardSlugSchema,
+  domains: domainsFieldSchema,
   allowedDomains: allowedDomainsFieldSchema,
   logoUrl: logoUrlFieldSchema,
 });
@@ -123,13 +150,14 @@ export type DashboardSettingsInput = {
 };
 export type DashboardSettings = z.output<typeof dashboardSettingsSchema>;
 
-export type DashboardField = "name" | "clientName" | "slug" | "allowedDomains" | "logoUrl";
+export type DashboardField = "name" | "clientName" | "slug" | "domains" | "allowedDomains" | "logoUrl";
 export type DashboardFieldErrors = Partial<Record<DashboardField, string>>;
 
 const DASHBOARD_FIELDS: readonly DashboardField[] = [
   "name",
   "clientName",
   "slug",
+  "domains",
   "allowedDomains",
   "logoUrl",
 ];
@@ -175,14 +203,19 @@ export interface DashboardsDeps {
   listDashboards(): Promise<DashboardListItem[]>;
   getById(id: string): Promise<DashboardRecord | null>;
   getBySlug(slug: string): Promise<DashboardRecord | null>;
+  /** Finds the dashboard whose domains array contains the (already normalised) host. */
+  getByDomain(host: string): Promise<DashboardRecord | null>;
   /** Whether a dashboard other than excludeId already uses the (already normalised) slug. */
   slugExists(slug: string, excludeId: string | null): Promise<boolean>;
+  /** Whether a dashboard other than excludeId already uses any of the (already normalised) domains. */
+  domainsTaken(domains: string[], excludeId: string | null): Promise<boolean>;
   insertDashboard(input: {
     name: string;
     clientName: string;
     slug: string;
     allowedDomains: string[];
     logoUrl: string | null;
+    domains: string[];
     published: boolean;
     enabledWidgets: WidgetKey[];
     now: Date;
@@ -194,6 +227,7 @@ export interface DashboardsDeps {
     slug: string;
     allowedDomains: string[];
     logoUrl: string | null;
+    domains: string[];
     now: Date;
   }): Promise<boolean>;
   updateSettings(input: {
@@ -252,10 +286,25 @@ export function defaultDashboardsDeps(): DashboardsDeps {
         .limit(1);
       return rows[0] ?? null;
     },
+    async getByDomain(host) {
+      const rows = await getDb()
+        .select(dashboardColumns)
+        .from(dashboards)
+        .where(arrayContains(dashboards.domains, [host]))
+        .limit(1);
+      return rows[0] ?? null;
+    },
     async slugExists(slug, excludeId) {
       const condition = excludeId
         ? and(eq(dashboards.slug, slug), ne(dashboards.id, excludeId))
         : eq(dashboards.slug, slug);
+      const rows = await getDb().select({ id: dashboards.id }).from(dashboards).where(condition).limit(1);
+      return rows.length > 0;
+    },
+    async domainsTaken(domains, excludeId) {
+      if (domains.length === 0) return false;
+      const overlap = arrayOverlaps(dashboards.domains, domains);
+      const condition = excludeId ? and(overlap, ne(dashboards.id, excludeId)) : overlap;
       const rows = await getDb().select({ id: dashboards.id }).from(dashboards).where(condition).limit(1);
       return rows.length > 0;
     },
@@ -267,6 +316,7 @@ export function defaultDashboardsDeps(): DashboardsDeps {
           clientName: input.clientName,
           slug: input.slug,
           logoUrl: input.logoUrl,
+          domains: input.domains,
           allowedDomains: input.allowedDomains,
           published: input.published,
           enabledWidgets: input.enabledWidgets,
@@ -286,6 +336,7 @@ export function defaultDashboardsDeps(): DashboardsDeps {
           clientName: input.clientName,
           slug: input.slug,
           logoUrl: input.logoUrl,
+          domains: input.domains,
           allowedDomains: input.allowedDomains,
           updatedAt: input.now,
         })
@@ -375,8 +426,23 @@ export async function getPublishedDashboardBySlug(
 }
 
 /**
- * Creates a dashboard: slug is normalised and unique, allowed viewer domains are stored lower-case
- * without @, and new dashboards start unpublished with all four widgets switched on in fixed order.
+ * Looks up the dashboard mapped to a request host. The host is normalised (lower-case, no port or
+ * trailing dot) and validated like a saved domain. Unpublished dashboards are returned too so the
+ * public page can show the admin preview or "not available" exactly as it does for /d/[slug].
+ */
+export async function getDashboardByDomain(
+  rawHost: string,
+  deps: DashboardsDeps = defaultDashboardsDeps(),
+): Promise<DashboardRecord | null> {
+  const host = normalizeRequestHost(rawHost);
+  if (!DOMAIN_PATTERN.test(host)) return null;
+  return deps.getByDomain(host);
+}
+
+/**
+ * Creates a dashboard: slug is normalised and unique, own domains are normalised and unique across
+ * dashboards, allowed viewer domains are stored lower-case without @, and new dashboards start
+ * unpublished with all four widgets switched on in fixed order.
  */
 export async function createDashboard(
   raw: DashboardFormInput,
@@ -388,6 +454,9 @@ export async function createDashboard(
   const details = parsed.data;
   const fieldErrors: DashboardFieldErrors = {};
   if (await deps.slugExists(details.slug, null)) fieldErrors.slug = SLUG_TAKEN_MESSAGE;
+  if (details.domains.length > 0 && (await deps.domainsTaken(details.domains, null))) {
+    fieldErrors.domains = DOMAIN_TAKEN_MESSAGE;
+  }
   if (Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors };
 
   const now = deps.now();
@@ -407,7 +476,7 @@ export async function createDashboard(
 
 /**
  * Updates the editable details of an existing dashboard. Never touches published or enabled
- * widgets. Changing the slug to one another dashboard uses is refused.
+ * widgets. Changing the slug or a domain to one another dashboard uses is refused.
  */
 export async function updateDashboardDetails(
   id: string,
@@ -422,6 +491,9 @@ export async function updateDashboardDetails(
   const details = parsed.data;
   const fieldErrors: DashboardFieldErrors = {};
   if (await deps.slugExists(details.slug, id)) fieldErrors.slug = SLUG_TAKEN_MESSAGE;
+  if (details.domains.length > 0 && (await deps.domainsTaken(details.domains, id))) {
+    fieldErrors.domains = DOMAIN_TAKEN_MESSAGE;
+  }
   if (Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors };
 
   let updated: boolean;
