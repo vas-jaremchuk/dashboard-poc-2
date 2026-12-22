@@ -31,6 +31,7 @@ function dashboardFormValues(formData: FormData): DashboardFormValues {
     name: formValue(formData, "name"),
     clientName: formValue(formData, "clientName"),
     slug: formValue(formData, "slug"),
+    domains: formValue(formData, "domains"),
     allowedDomains: formValue(formData, "allowedDomains"),
     logoUrl: formValue(formData, "logoUrl"),
   };
@@ -40,6 +41,7 @@ function detailsToFormValues(details: {
   name: string;
   clientName: string;
   slug: string;
+  domains: string[];
   allowedDomains: string[];
   logoUrl: string | null;
 }): DashboardFormValues {
@@ -47,6 +49,7 @@ function detailsToFormValues(details: {
     name: details.name,
     clientName: details.clientName,
     slug: details.slug,
+    domains: details.domains.join("\n"),
     allowedDomains: details.allowedDomains.join("\n"),
     logoUrl: details.logoUrl ?? "",
   };

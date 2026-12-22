@@ -106,6 +106,26 @@ function DashboardFields({
         {error("slug")}
       </div>
       <div>
+        <label htmlFor={`${idPrefix}-domains`} className="block text-sm font-medium text-gray-800">
+          Domains
+        </label>
+        <textarea
+          id={`${idPrefix}-domains`}
+          name="domains"
+          rows={3}
+          value={values.domains}
+          onChange={(event) => onChange("domains", event.target.value)}
+          className={inputClass}
+          aria-invalid={fieldErrors.domains !== undefined}
+          aria-describedby={describedBy("domains") ?? `${idPrefix}-domains-help`}
+        />
+        <p id={`${idPrefix}-domains-help`} className="mt-1 text-xs text-gray-500">
+          Optional. A vercel.app alias, a real domain, or both, one per line or separated by commas. Each
+          domain can belong to only one dashboard.
+        </p>
+        {error("domains")}
+      </div>
+      <div>
         <label htmlFor={`${idPrefix}-allowedDomains`} className="block text-sm font-medium text-gray-800">
           Allowed viewer email domains
         </label>

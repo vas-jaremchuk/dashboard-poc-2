@@ -3,7 +3,9 @@ import {
   CLIENT_NAME_REQUIRED_MESSAGE,
   DASHBOARD_NAME_REQUIRED_MESSAGE,
   DASHBOARD_NOT_FOUND_MESSAGE,
+  DOMAIN_TAKEN_MESSAGE,
   INVALID_ALLOWED_DOMAIN_MESSAGE,
+  INVALID_DASHBOARD_DOMAIN_MESSAGE,
   INVALID_DASHBOARD_SETTINGS_MESSAGE,
   INVALID_LOGO_URL_MESSAGE,
   INVALID_SLUG_MESSAGE,
@@ -15,11 +17,13 @@ import {
   type DashboardRecord,
   type DashboardsDeps,
   deleteDashboard,
+  getDashboardByDomain,
   getDashboardById,
   getDashboardBySlug,
   getPublishedDashboardBySlug,
   listDashboards,
   parseAllowedDomains,
+  parseDashboardDomains,
   updateDashboardDetails,
   updateDashboardSettings,
 } from "./dashboards";
@@ -33,6 +37,7 @@ const VALID_INPUT: DashboardFormInput = {
   name: "Organogenesis",
   clientName: "Organogenesis Inc.",
   slug: "organogenesis",
+  domains: "",
   allowedDomains: "organogenesis.com",
   logoUrl: "",
 };
@@ -60,7 +65,9 @@ function makeDeps(overrides: Partial<DashboardsDeps> = {}): DashboardsDeps {
     listDashboards: vi.fn(async () => []),
     getById: vi.fn(async () => null),
     getBySlug: vi.fn(async () => null),
+    getByDomain: vi.fn(async () => null),
     slugExists: vi.fn(async () => false),
+    domainsTaken: vi.fn(async () => false),
     insertDashboard: vi.fn(async () => ({ id: DASHBOARD_ID })),
     updateDetails: vi.fn(async () => true),
     updateSettings: vi.fn(async () => true),
@@ -96,6 +103,36 @@ describe("parseAllowedDomains", () => {
   });
 });
 
+describe("parseDashboardDomains", () => {
+  it("normalises case, spaces, leading @, duplicates, blank lines and commas", () => {
+    expect(
+      parseDashboardDomains(
+        "  @Reports.Organogenesis.COM\norganogenesis-reports.vercel.app , reports.organogenesis.com\n\n  @ORGANOGENESIS-REPORTS.VERCEL.APP ",
+      ),
+    ).toEqual(["reports.organogenesis.com", "organogenesis-reports.vercel.app"]);
+  });
+
+  it("accepts an empty list", () => {
+    expect(parseDashboardDomains("   \n , ")).toEqual([]);
+  });
+
+  it("rejects emails, malformed domains and values with schemes, paths or ports", () => {
+    for (const raw of [
+      "user@organogenesis.com",
+      "organogenesis",
+      "-bad.com",
+      "bad-.com",
+      "bad_domain.com",
+      "https://organogenesis.com",
+      "organogenesis.com/path",
+      "organogenesis.com:3000",
+      "organogenesis..com",
+    ]) {
+      expect(parseDashboardDomains(raw)).toBeNull();
+    }
+  });
+});
+
 describe("createDashboard", () => {
   it("normalises input and creates an unpublished dashboard with all four widgets in fixed order", async () => {
     const deps = makeDeps();
@@ -105,6 +142,7 @@ describe("createDashboard", () => {
         name: "  Organogenesis  ",
         clientName: " Organogenesis Inc. ",
         slug: "  Organo-Genesis  ",
+        domains: " @Reports.Organogenesis.com, organogenesis-reports.vercel.app\nreports.organogenesis.com ",
         allowedDomains: " @Organogenesis.com, SPARKDSG.com\norganogenesis.com ",
         logoUrl: "   ",
       },
@@ -119,22 +157,36 @@ describe("createDashboard", () => {
         name: "Organogenesis",
         clientName: "Organogenesis Inc.",
         slug: "organo-genesis",
+        domains: ["reports.organogenesis.com", "organogenesis-reports.vercel.app"],
         allowedDomains: ["organogenesis.com", "sparkdsg.com"],
         logoUrl: null,
       },
     });
     expect(deps.slugExists).toHaveBeenCalledWith("organo-genesis", null);
+    expect(deps.domainsTaken).toHaveBeenCalledWith(
+      ["reports.organogenesis.com", "organogenesis-reports.vercel.app"],
+      null,
+    );
     expect(deps.insertDashboard).toHaveBeenCalledTimes(1);
     expect(deps.insertDashboard).toHaveBeenCalledWith({
       name: "Organogenesis",
       clientName: "Organogenesis Inc.",
       slug: "organo-genesis",
+      domains: ["reports.organogenesis.com", "organogenesis-reports.vercel.app"],
       allowedDomains: ["organogenesis.com", "sparkdsg.com"],
       logoUrl: null,
       published: false,
       enabledWidgets: [...WIDGET_KEYS],
       now: NOW,
     });
+  });
+
+  it("allows an empty domains list without checking for taken domains", async () => {
+    const deps = makeDeps();
+    const result = await createDashboard(VALID_INPUT, deps);
+    expect(result.ok).toBe(true);
+    expect(deps.domainsTaken).not.toHaveBeenCalled();
+    expect(deps.insertDashboard).toHaveBeenCalledWith(expect.objectContaining({ domains: [] }));
   });
 
   it("accepts http and https logo URLs", async () => {
@@ -174,6 +226,7 @@ describe("createDashboard", () => {
         name: " ",
         clientName: "",
         slug: "good-slug",
+        domains: "https://reports.organogenesis.com",
         allowedDomains: "user@example.com",
         logoUrl: "ftp://example.com/logo.png",
       },
@@ -185,11 +238,13 @@ describe("createDashboard", () => {
       fieldErrors: {
         name: DASHBOARD_NAME_REQUIRED_MESSAGE,
         clientName: CLIENT_NAME_REQUIRED_MESSAGE,
+        domains: INVALID_DASHBOARD_DOMAIN_MESSAGE,
         allowedDomains: INVALID_ALLOWED_DOMAIN_MESSAGE,
         logoUrl: INVALID_LOGO_URL_MESSAGE,
       },
     });
     expect(deps.slugExists).not.toHaveBeenCalled();
+    expect(deps.domainsTaken).not.toHaveBeenCalled();
     expect(deps.insertDashboard).not.toHaveBeenCalled();
   });
 
@@ -200,6 +255,17 @@ describe("createDashboard", () => {
 
     expect(result).toEqual({ ok: false, fieldErrors: { slug: SLUG_TAKEN_MESSAGE } });
     expect(deps.slugExists).toHaveBeenCalledWith("organogenesis", null);
+    expect(deps.domainsTaken).not.toHaveBeenCalled();
+    expect(deps.insertDashboard).not.toHaveBeenCalled();
+  });
+
+  it("rejects a domain already used by another dashboard before inserting", async () => {
+    const deps = makeDeps({ domainsTaken: vi.fn(async () => true) });
+
+    const result = await createDashboard({ ...VALID_INPUT, domains: "Reports.Organogenesis.com" }, deps);
+
+    expect(result).toEqual({ ok: false, fieldErrors: { domains: DOMAIN_TAKEN_MESSAGE } });
+    expect(deps.domainsTaken).toHaveBeenCalledWith(["reports.organogenesis.com"], null);
     expect(deps.insertDashboard).not.toHaveBeenCalled();
   });
 
@@ -224,7 +290,7 @@ describe("createDashboard", () => {
 });
 
 describe("updateDashboardDetails", () => {
-  it("updates details and excludes the dashboard itself from the slug check", async () => {
+  it("updates details and excludes the dashboard itself from slug and domain checks", async () => {
     const deps = makeDeps();
 
     const result = await updateDashboardDetails(
@@ -233,6 +299,7 @@ describe("updateDashboardDetails", () => {
         name: "New Name",
         clientName: "New Client",
         slug: " New-Slug ",
+        domains: " @Reports.Organogenesis.com\nreports.organogenesis.com\norganogenesis-reports.vercel.app ",
         allowedDomains: "@Example.com\nexample.com",
         logoUrl: "http://example.com/logo.png",
       },
@@ -247,16 +314,22 @@ describe("updateDashboardDetails", () => {
         name: "New Name",
         clientName: "New Client",
         slug: "new-slug",
+        domains: ["reports.organogenesis.com", "organogenesis-reports.vercel.app"],
         allowedDomains: ["example.com"],
         logoUrl: "http://example.com/logo.png",
       },
     });
     expect(deps.slugExists).toHaveBeenCalledWith("new-slug", DASHBOARD_ID);
+    expect(deps.domainsTaken).toHaveBeenCalledWith(
+      ["reports.organogenesis.com", "organogenesis-reports.vercel.app"],
+      DASHBOARD_ID,
+    );
     expect(deps.updateDetails).toHaveBeenCalledWith({
       id: DASHBOARD_ID,
       name: "New Name",
       clientName: "New Client",
       slug: "new-slug",
+      domains: ["reports.organogenesis.com", "organogenesis-reports.vercel.app"],
       allowedDomains: ["example.com"],
       logoUrl: "http://example.com/logo.png",
       now: NOW,
@@ -273,6 +346,21 @@ describe("updateDashboardDetails", () => {
 
     expect(result).toEqual({ ok: false, fieldErrors: { slug: SLUG_TAKEN_MESSAGE } });
     expect(deps.slugExists).toHaveBeenCalledWith("organogenesis", DASHBOARD_ID);
+    expect(deps.domainsTaken).not.toHaveBeenCalled();
+    expect(deps.updateDetails).not.toHaveBeenCalled();
+  });
+
+  it("rejects a domain already used by another dashboard without updating", async () => {
+    const deps = makeDeps({ domainsTaken: vi.fn(async () => true) });
+
+    const result = await updateDashboardDetails(
+      DASHBOARD_ID,
+      { ...VALID_INPUT, domains: "organogenesis-reports.vercel.app" },
+      deps,
+    );
+
+    expect(result).toEqual({ ok: false, fieldErrors: { domains: DOMAIN_TAKEN_MESSAGE } });
+    expect(deps.domainsTaken).toHaveBeenCalledWith(["organogenesis-reports.vercel.app"], DASHBOARD_ID);
     expect(deps.updateDetails).not.toHaveBeenCalled();
   });
 
@@ -410,6 +498,33 @@ describe("lookups and listing", () => {
 
     const missing = makeDeps({ getBySlug: vi.fn(async () => null) });
     await expect(getPublishedDashboardBySlug("unknown", missing)).resolves.toBeNull();
+  });
+
+  it("looks up a dashboard by normalised request host, including unpublished ones", async () => {
+    const record = makeRecord({ published: false });
+    const deps = makeDeps({ getByDomain: vi.fn(async () => record) });
+
+    await expect(getDashboardByDomain(" Reports.Organogenesis.com.:3000 ", deps)).resolves.toEqual(record);
+    expect(deps.getByDomain).toHaveBeenCalledWith("reports.organogenesis.com");
+  });
+
+  it("returns null for invalid or unknown request hosts without querying", async () => {
+    for (const host of [
+      "",
+      "   ",
+      "localhost",
+      "bad host",
+      "https://reports.organogenesis.com",
+      "user@organogenesis.com",
+    ]) {
+      const deps = makeDeps();
+      await expect(getDashboardByDomain(host, deps)).resolves.toBeNull();
+      expect(deps.getByDomain).not.toHaveBeenCalled();
+    }
+
+    const unknown = makeDeps({ getByDomain: vi.fn(async () => null) });
+    await expect(getDashboardByDomain("unknown.example.com", unknown)).resolves.toBeNull();
+    expect(unknown.getByDomain).toHaveBeenCalledWith("unknown.example.com");
   });
 
   it("lists dashboards sorted by name and then slug", async () => {

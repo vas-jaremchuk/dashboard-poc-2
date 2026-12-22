@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import {
   DASHBOARD_NOT_AVAILABLE_MESSAGE,
   NO_VISIBLE_WIDGETS_MESSAGE,
@@ -8,6 +9,7 @@ import {
 import { getDashboardBySlug } from "@/lib/dashboards";
 import { resolvePublicDashboardView, resolveSelectedWidget } from "@/lib/public-dashboard";
 import { getAdminSession, getViewerSession } from "@/lib/session";
+import { viewerDashboardPath } from "@/lib/viewer-auth";
 import { ViewerEmailForm } from "./viewer-access";
 import { DashboardIdentity, PublicWidget, WidgetTabs } from "./widgets";
 
@@ -58,6 +60,12 @@ export default async function PublicDashboardPage({
   }
 
   const selectedWidget = resolveSelectedWidget(view.widgets, query.widget);
+  const requestHeaders = await headers();
+  const dashboardPath = viewerDashboardPath({
+    host: requestHeaders.get("host") ?? "",
+    domains: dashboard?.domains ?? [],
+    slug: view.dashboard.slug,
+  });
 
   return (
     <main className="min-h-screen bg-page px-6 py-10 font-sans text-ink antialiased">
@@ -77,7 +85,7 @@ export default async function PublicDashboardPage({
           {selectedWidget ? (
             <>
               <WidgetTabs
-                slug={view.dashboard.slug}
+                dashboardPath={dashboardPath}
                 widgets={view.widgets}
                 selectedKey={selectedWidget.key}
               />

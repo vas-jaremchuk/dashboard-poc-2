@@ -21,6 +21,13 @@ export const SLUG_TAKEN_MESSAGE = "That URL slug is already in use.";
 export const INVALID_ALLOWED_DOMAIN_MESSAGE =
   "Enter valid email domains, one per line or separated by commas, for example organogenesis.com.";
 
+/** Field error when a dashboard's own domain is malformed. */
+export const INVALID_DASHBOARD_DOMAIN_MESSAGE =
+  "Enter valid domains, one per line or separated by commas, for example reports.organogenesis.com.";
+
+/** Field error when another dashboard already uses one of the dashboard's own domains. */
+export const DOMAIN_TAKEN_MESSAGE = "Each domain can belong to only one dashboard.";
+
 /** Field error when the optional logo URL is not an http or https URL. */
 export const INVALID_LOGO_URL_MESSAGE = "Enter a valid http or https URL, or leave this blank.";
 
