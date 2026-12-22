@@ -1,6 +1,6 @@
-// Messages shared by the admin sign-in logic (server) and login forms (client). Kept free of server
-// imports so client components can render them without pulling the database or email modules into
-// the browser bundle.
+// Messages shared by the admin sign-in and admin user management logic (server) and their forms
+// (client). Kept free of server imports so client components can render them without pulling the
+// database or email modules into the browser bundle.
 
 /** Shown after any email is submitted, whether or not that address has access. */
 export const SIGN_IN_SENT_MESSAGE = "If this email has access, we've sent a code and a magic link.";
@@ -16,3 +16,21 @@ export const INVALID_LINK_MESSAGE = "That link is not valid. It may have expired
 
 /** Query value on /admin/login that shows the magic-link refusal message. */
 export const SIGN_IN_LINK_ERROR_PARAM = "link";
+
+/** Field error when adding an address outside ADMIN_EMAIL_DOMAINS. */
+export const ADMIN_DOMAIN_MESSAGE = "Enter an email address on an admin domain.";
+
+/** Field error when adding an address that is already an admin or a superuser. */
+export const ALREADY_ADMIN_MESSAGE = "That email is already an admin.";
+
+/** Delete refusal shown when an admin tries to delete their own account. */
+export const SELF_DELETE_MESSAGE = "You can't delete your own admin account.";
+
+/** Delete refusal shown when trying to delete the last row in the users table. */
+export const LAST_ADMIN_DELETE_MESSAGE = "The last admin can't be deleted.";
+
+/** Delete refusal for a superuser address, which is managed by SUPERUSER_EMAILS. */
+export const SUPERUSER_DELETE_MESSAGE = "Superusers can't be deleted.";
+
+/** Delete error when the target admin no longer exists in the users table. */
+export const USER_NOT_FOUND_MESSAGE = "That admin no longer exists.";
