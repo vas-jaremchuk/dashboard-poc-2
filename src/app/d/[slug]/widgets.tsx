@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { WIDGET_PLACEHOLDER_MESSAGE } from "@/lib/dashboard-messages";
+import type { HoursData } from "@/lib/hours-data";
 import type { PublicDashboardSummary } from "@/lib/public-dashboard";
 import type { WidgetDefinition, WidgetKey } from "@/lib/widgets";
+import { HoursWidget } from "./hours-widget";
 
 export function DashboardIdentity({ dashboard }: { dashboard: PublicDashboardSummary }) {
   return (
@@ -58,14 +60,14 @@ function WidgetPlaceholder() {
 }
 
 /**
- * The content of one switched-on widget. RD-11 (Hours), RD-12 (Status), RD-13 (Releases) and RD-14
- * (Reports) replace the placeholder in the matching branch, leaving the page's access, header, tab
- * order and selection alone.
+ * The content of one switched-on widget. RD-11 builds Hours; RD-12 to RD-14 replace the
+ * placeholders in the matching branches, leaving the page's access, header, tab order and
+ * selection alone.
  */
-function WidgetContent({ widgetKey }: { widgetKey: WidgetKey }) {
+function WidgetContent({ widgetKey, hoursData }: { widgetKey: WidgetKey; hoursData: HoursData | null }) {
   switch (widgetKey) {
     case "hours":
-      return <WidgetPlaceholder />;
+      return hoursData ? <HoursWidget data={hoursData} /> : null;
     case "status":
       return <WidgetPlaceholder />;
     case "releases":
@@ -75,11 +77,17 @@ function WidgetContent({ widgetKey }: { widgetKey: WidgetKey }) {
   }
 }
 
-export function PublicWidget({ widget }: { widget: WidgetDefinition }) {
+export function PublicWidget({
+  widget,
+  hoursData,
+}: {
+  widget: WidgetDefinition;
+  hoursData: HoursData | null;
+}) {
   return (
     <section className="pt-7">
       <h2 className="text-xl leading-[1.3] font-semibold tracking-[-0.01em]">{widget.heading}</h2>
-      <WidgetContent widgetKey={widget.key} />
+      <WidgetContent widgetKey={widget.key} hoursData={hoursData} />
     </section>
   );
 }
