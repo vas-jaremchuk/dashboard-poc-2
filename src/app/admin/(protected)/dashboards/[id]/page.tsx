@@ -30,6 +30,12 @@ export default async function DashboardSettingsPage({ params }: { params: Promis
           </div>
           <div className="flex items-center gap-2">
             <Link
+              href={`/admin/dashboards/${dashboard.id}/lists`}
+              className="rounded border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-100"
+            >
+              Lists
+            </Link>
+            <Link
               href={`/admin/dashboards/${dashboard.id}/data`}
               className="rounded border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-100"
             >
