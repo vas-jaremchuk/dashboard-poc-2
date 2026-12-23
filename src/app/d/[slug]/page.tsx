@@ -7,8 +7,10 @@ import {
   PREVIEW_UNPUBLISHED_MESSAGE,
 } from "@/lib/dashboard-messages";
 import { getDashboardBySlug } from "@/lib/dashboards";
+import { easternDateOnly } from "@/lib/eastern-date";
 import { getHoursData } from "@/lib/hours-data";
 import { resolvePublicDashboardView, resolveSelectedWidget } from "@/lib/public-dashboard";
+import { listReleasesForDashboard, partitionReleases } from "@/lib/releases";
 import { getAdminSession, getViewerSession } from "@/lib/session";
 import { getStatusData } from "@/lib/status-data";
 import { viewerDashboardPath } from "@/lib/viewer-auth";
@@ -64,6 +66,10 @@ export default async function PublicDashboardPage({
   const selectedWidget = resolveSelectedWidget(view.widgets, query.widget);
   const hoursData = selectedWidget?.key === "hours" ? await getHoursData(view.dashboard.id) : null;
   const statusData = selectedWidget?.key === "status" ? await getStatusData(view.dashboard.id) : null;
+  const releasesData =
+    selectedWidget?.key === "releases"
+      ? partitionReleases(await listReleasesForDashboard(view.dashboard.id), easternDateOnly(new Date()))
+      : null;
   const requestHeaders = await headers();
   const dashboardPath = viewerDashboardPath({
     host: requestHeaders.get("host") ?? "",
@@ -93,7 +99,12 @@ export default async function PublicDashboardPage({
                 widgets={view.widgets}
                 selectedKey={selectedWidget.key}
               />
-              <PublicWidget widget={selectedWidget} hoursData={hoursData} statusData={statusData} />
+              <PublicWidget
+                widget={selectedWidget}
+                hoursData={hoursData}
+                statusData={statusData}
+                releasesData={releasesData}
+              />
             </>
           ) : (
             <p className="pt-7 text-muted">{NO_VISIBLE_WIDGETS_MESSAGE}</p>
