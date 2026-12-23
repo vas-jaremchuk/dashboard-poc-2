@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDashboardById } from "@/lib/dashboards";
 import { listReleasesForDashboard } from "@/lib/releases";
+import { listReportLinksForDashboard } from "@/lib/report-links";
 import { requireAdminSession } from "@/lib/session";
 import { AddReleaseForm, ReleasesList } from "./releases-forms";
+import { AddReportLinkForm, ReportLinksList } from "./reports-forms";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +18,10 @@ export default async function DashboardListsPage({ params }: { params: Promise<{
   const dashboard = await getDashboardById(id);
   if (!dashboard) notFound();
 
-  const releases = await listReleasesForDashboard(dashboard.id);
+  const [releases, reportLinks] = await Promise.all([
+    listReleasesForDashboard(dashboard.id),
+    listReportLinksForDashboard(dashboard.id),
+  ]);
 
   return (
     <div className="space-y-8">
@@ -70,6 +75,17 @@ export default async function DashboardListsPage({ params }: { params: Promise<{
           <AddReleaseForm dashboardId={dashboard.id} />
         </div>
         <ReleasesList dashboardId={dashboard.id} releases={releases} />
+      </section>
+
+      <section className="rounded border border-gray-200 bg-white p-5">
+        <h2 className="text-lg font-medium text-gray-900">Reports &amp; Documentation</h2>
+        <p className="mt-1 text-sm text-gray-600">
+          Title, URL and report date for each link. Shown newest first. Links open in a new tab.
+        </p>
+        <div className="mt-4">
+          <AddReportLinkForm dashboardId={dashboard.id} />
+        </div>
+        <ReportLinksList dashboardId={dashboard.id} reportLinks={reportLinks} />
       </section>
     </div>
   );

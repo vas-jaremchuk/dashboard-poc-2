@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { WIDGET_PLACEHOLDER_MESSAGE } from "@/lib/dashboard-messages";
 import type { HoursData } from "@/lib/hours-data";
 import type { PublicDashboardSummary } from "@/lib/public-dashboard";
 import type { PartitionedReleases } from "@/lib/releases";
+import type { ReportLinkRecord } from "@/lib/report-links";
 import type { StatusData } from "@/lib/status-data";
 import type { WidgetDefinition, WidgetKey } from "@/lib/widgets";
 import { HoursWidget } from "./hours-widget";
 import { ReleasesWidget } from "./releases-widget";
+import { ReportsWidget } from "./reports-widget";
 import { StatusWidget } from "./status-widget";
 
 export function DashboardIdentity({ dashboard }: { dashboard: PublicDashboardSummary }) {
@@ -59,25 +60,23 @@ export function WidgetTabs({
   );
 }
 
-function WidgetPlaceholder() {
-  return <p className="mt-4 text-muted">{WIDGET_PLACEHOLDER_MESSAGE}</p>;
-}
-
 /**
- * The content of one switched-on widget. RD-11 builds Hours, RD-12 builds Status and RD-13 builds
- * Releases; RD-14 replaces the remaining placeholder, leaving the page's access, header, tab order
- * and selection alone.
+ * The content of one switched-on widget. RD-11 builds Hours, RD-12 builds Status, RD-13 builds
+ * Releases and RD-14 builds Reports, leaving the page's access, header, tab order and selection
+ * alone.
  */
 function WidgetContent({
   widgetKey,
   hoursData,
   statusData,
   releasesData,
+  reportLinksData,
 }: {
   widgetKey: WidgetKey;
   hoursData: HoursData | null;
   statusData: StatusData | null;
   releasesData: PartitionedReleases | null;
+  reportLinksData: ReportLinkRecord[] | null;
 }) {
   switch (widgetKey) {
     case "hours":
@@ -87,7 +86,7 @@ function WidgetContent({
     case "releases":
       return releasesData ? <ReleasesWidget data={releasesData} /> : null;
     case "reports":
-      return <WidgetPlaceholder />;
+      return reportLinksData ? <ReportsWidget links={reportLinksData} /> : null;
   }
 }
 
@@ -96,11 +95,13 @@ export function PublicWidget({
   hoursData,
   statusData,
   releasesData,
+  reportLinksData,
 }: {
   widget: WidgetDefinition;
   hoursData: HoursData | null;
   statusData: StatusData | null;
   releasesData: PartitionedReleases | null;
+  reportLinksData: ReportLinkRecord[] | null;
 }) {
   return (
     <section className="pt-7">
@@ -110,6 +111,7 @@ export function PublicWidget({
         hoursData={hoursData}
         statusData={statusData}
         releasesData={releasesData}
+        reportLinksData={reportLinksData}
       />
     </section>
   );

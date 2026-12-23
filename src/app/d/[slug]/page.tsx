@@ -11,6 +11,7 @@ import { easternDateOnly } from "@/lib/eastern-date";
 import { getHoursData } from "@/lib/hours-data";
 import { resolvePublicDashboardView, resolveSelectedWidget } from "@/lib/public-dashboard";
 import { listReleasesForDashboard, partitionReleases } from "@/lib/releases";
+import { listReportLinksForDashboard } from "@/lib/report-links";
 import { getAdminSession, getViewerSession } from "@/lib/session";
 import { getStatusData } from "@/lib/status-data";
 import { viewerDashboardPath } from "@/lib/viewer-auth";
@@ -70,6 +71,8 @@ export default async function PublicDashboardPage({
     selectedWidget?.key === "releases"
       ? partitionReleases(await listReleasesForDashboard(view.dashboard.id), easternDateOnly(new Date()))
       : null;
+  const reportLinksData =
+    selectedWidget?.key === "reports" ? await listReportLinksForDashboard(view.dashboard.id) : null;
   const requestHeaders = await headers();
   const dashboardPath = viewerDashboardPath({
     host: requestHeaders.get("host") ?? "",
@@ -104,6 +107,7 @@ export default async function PublicDashboardPage({
                 hoursData={hoursData}
                 statusData={statusData}
                 releasesData={releasesData}
+                reportLinksData={reportLinksData}
               />
             </>
           ) : (
