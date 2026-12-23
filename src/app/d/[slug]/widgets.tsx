@@ -2,8 +2,10 @@ import Link from "next/link";
 import { WIDGET_PLACEHOLDER_MESSAGE } from "@/lib/dashboard-messages";
 import type { HoursData } from "@/lib/hours-data";
 import type { PublicDashboardSummary } from "@/lib/public-dashboard";
+import type { StatusData } from "@/lib/status-data";
 import type { WidgetDefinition, WidgetKey } from "@/lib/widgets";
 import { HoursWidget } from "./hours-widget";
+import { StatusWidget } from "./status-widget";
 
 export function DashboardIdentity({ dashboard }: { dashboard: PublicDashboardSummary }) {
   return (
@@ -60,16 +62,24 @@ function WidgetPlaceholder() {
 }
 
 /**
- * The content of one switched-on widget. RD-11 builds Hours; RD-12 to RD-14 replace the
- * placeholders in the matching branches, leaving the page's access, header, tab order and
+ * The content of one switched-on widget. RD-11 builds Hours and RD-12 builds Status; RD-13 and
+ * RD-14 replace the remaining placeholders, leaving the page's access, header, tab order and
  * selection alone.
  */
-function WidgetContent({ widgetKey, hoursData }: { widgetKey: WidgetKey; hoursData: HoursData | null }) {
+function WidgetContent({
+  widgetKey,
+  hoursData,
+  statusData,
+}: {
+  widgetKey: WidgetKey;
+  hoursData: HoursData | null;
+  statusData: StatusData | null;
+}) {
   switch (widgetKey) {
     case "hours":
       return hoursData ? <HoursWidget data={hoursData} /> : null;
     case "status":
-      return <WidgetPlaceholder />;
+      return statusData ? <StatusWidget data={statusData} /> : null;
     case "releases":
       return <WidgetPlaceholder />;
     case "reports":
@@ -80,14 +90,16 @@ function WidgetContent({ widgetKey, hoursData }: { widgetKey: WidgetKey; hoursDa
 export function PublicWidget({
   widget,
   hoursData,
+  statusData,
 }: {
   widget: WidgetDefinition;
   hoursData: HoursData | null;
+  statusData: StatusData | null;
 }) {
   return (
     <section className="pt-7">
       <h2 className="text-xl leading-[1.3] font-semibold tracking-[-0.01em]">{widget.heading}</h2>
-      <WidgetContent widgetKey={widget.key} hoursData={hoursData} />
+      <WidgetContent widgetKey={widget.key} hoursData={hoursData} statusData={statusData} />
     </section>
   );
 }

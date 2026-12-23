@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { INVALID_STATUS_LINK_MESSAGE, STATUS_REQUIRED_MESSAGE } from "./status-messages";
 import {
   emptyWeeklyData,
   getWeeklyData,
@@ -50,6 +51,7 @@ function makeDeps(overrides: Partial<WeeklyDataDeps> = {}): WeeklyDataDeps {
     getMonthRow: vi.fn(async () => null),
     getQuarterRow: vi.fn(async () => null),
     dashboardExists: vi.fn(async () => true),
+    hasStatusUpdate: vi.fn(async () => false),
     upsertWeeklyData: vi.fn(async () => {}),
     ...overrides,
   };
@@ -296,7 +298,7 @@ describe("saveWeeklyData", () => {
     });
   });
 
-  it("stores blank fields as null and saves Hours only when status is empty", async () => {
+  it("stores blank fields as null and saves Hours only when status is empty for a week without an update", async () => {
     const deps = makeDeps();
     const result = await saveWeeklyData(
       DASHBOARD_ID,
@@ -333,6 +335,7 @@ describe("saveWeeklyData", () => {
         status: { completed: [], in_progress: [], planned: [] },
       },
     });
+    expect(deps.hasStatusUpdate).toHaveBeenCalledWith(DASHBOARD_ID, WEEK);
     expect(deps.upsertWeeklyData).toHaveBeenCalledTimes(1);
     expect(deps.upsertWeeklyData).toHaveBeenCalledWith({
       dashboardId: DASHBOARD_ID,
@@ -345,6 +348,22 @@ describe("saveWeeklyData", () => {
       status: null,
       now: NOW,
     });
+  });
+
+  it("refuses an all-empty status update when the week already has a status row", async () => {
+    const deps = makeDeps({ hasStatusUpdate: vi.fn(async () => true) });
+    const result = await saveWeeklyData(DASHBOARD_ID, WEEK, { ...EMPTY_FORM, hoursDevelopment: "12" }, deps);
+
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: {
+        statusCompleted: STATUS_REQUIRED_MESSAGE,
+        statusInProgress: STATUS_REQUIRED_MESSAGE,
+        statusPlanned: STATUS_REQUIRED_MESSAGE,
+      },
+    });
+    expect(deps.hasStatusUpdate).toHaveBeenCalledWith(DASHBOARD_ID, WEEK);
+    expect(deps.upsertWeeklyData).not.toHaveBeenCalled();
   });
 
   it("accepts partial status updates and stores the present fields", async () => {
@@ -365,11 +384,92 @@ describe("saveWeeklyData", () => {
         status: { completed: [], in_progress: [], planned: ["Plan A", "Plan B"] },
       },
     });
+    expect(deps.hasStatusUpdate).not.toHaveBeenCalled();
     expect(deps.upsertWeeklyData).toHaveBeenCalledWith(
       expect.objectContaining({
         status: { completed: [], in_progress: [], planned: ["Plan A", "Plan B"] },
       }),
     );
+  });
+
+  it("accepts two filled status fields and one empty field", async () => {
+    const deps = makeDeps({ hasStatusUpdate: vi.fn(async () => true) });
+    const result = await saveWeeklyData(
+      DASHBOARD_ID,
+      WEEK,
+      { ...EMPTY_FORM, statusCompleted: "Done", statusInProgress: "Working" },
+      deps,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        hours: { development: null, strategy_design: null, total: null },
+        month: emptyWeeklyData().month,
+        quarter: emptyWeeklyData().quarter,
+        status: { completed: ["Done"], in_progress: ["Working"], planned: [] },
+      },
+    });
+    expect(deps.upsertWeeklyData).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: { completed: ["Done"], in_progress: ["Working"], planned: [] },
+      }),
+    );
+  });
+
+  it("rejects invalid status links next to the field and writes nothing", async () => {
+    const deps = makeDeps();
+    const result = await saveWeeklyData(
+      DASHBOARD_ID,
+      WEEK,
+      {
+        ...EMPTY_FORM,
+        statusCompleted: "[a](javascript:alert(1))",
+        statusInProgress: "[b](ftp://files.example)",
+        statusPlanned: "[c](mailto:a@example.com)",
+      },
+      deps,
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: {
+        statusCompleted: INVALID_STATUS_LINK_MESSAGE,
+        statusInProgress: INVALID_STATUS_LINK_MESSAGE,
+        statusPlanned: INVALID_STATUS_LINK_MESSAGE,
+      },
+    });
+    expect(deps.dashboardExists).not.toHaveBeenCalled();
+    expect(deps.hasStatusUpdate).not.toHaveBeenCalled();
+    expect(deps.upsertWeeklyData).not.toHaveBeenCalled();
+  });
+
+  it("accepts http and https links in status lines", async () => {
+    const deps = makeDeps();
+    const result = await saveWeeklyData(
+      DASHBOARD_ID,
+      WEEK,
+      {
+        ...EMPTY_FORM,
+        statusPlanned:
+          "[Doc](https://example.com)\n[Local](http://localhost:3000)\n[Wiki](https://en.wikipedia.org/wiki/Foo_(bar))",
+      },
+      deps,
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        status: {
+          planned: [
+            "[Doc](https://example.com)",
+            "[Local](http://localhost:3000)",
+            "[Wiki](https://en.wikipedia.org/wiki/Foo_(bar))",
+          ],
+        },
+      },
+    });
+    expect(deps.upsertWeeklyData).toHaveBeenCalledTimes(1);
   });
 
   it("derives the month and quarter from the chosen week's Monday across boundaries", async () => {
