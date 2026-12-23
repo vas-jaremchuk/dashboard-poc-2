@@ -13,7 +13,7 @@ function formValue(formData: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
-/** Saves the Hours and Status Updates sections of one week together. */
+/** Saves the Hours (week, month, quarter, retainer) and Status Updates sections together. */
 export async function saveWeeklyDataAction(
   _previous: WeeklyDataFormState,
   formData: FormData,
@@ -26,6 +26,17 @@ export async function saveWeeklyDataAction(
     hoursDevelopment: formValue(formData, "hoursDevelopment"),
     hoursStrategyDesign: formValue(formData, "hoursStrategyDesign"),
     hoursTotal: formValue(formData, "hoursTotal"),
+    monthDevelopment: formValue(formData, "monthDevelopment"),
+    monthStrategyDesign: formValue(formData, "monthStrategyDesign"),
+    monthTotal: formValue(formData, "monthTotal"),
+    quarterDevelopment: formValue(formData, "quarterDevelopment"),
+    quarterStrategyDesign: formValue(formData, "quarterStrategyDesign"),
+    quarterTotal: formValue(formData, "quarterTotal"),
+    retainerPurchased: formValue(formData, "retainerPurchased"),
+    additionalApproved: formValue(formData, "additionalApproved"),
+    available: formValue(formData, "available"),
+    used: formValue(formData, "used"),
+    remaining: formValue(formData, "remaining"),
     statusCompleted: formValue(formData, "statusCompleted"),
     statusInProgress: formValue(formData, "statusInProgress"),
     statusPlanned: formValue(formData, "statusPlanned"),

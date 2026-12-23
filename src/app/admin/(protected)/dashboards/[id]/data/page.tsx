@@ -4,7 +4,16 @@ import { getDashboardById } from "@/lib/dashboards";
 import { easternDateOnly } from "@/lib/eastern-date";
 import { requireAdminSession } from "@/lib/session";
 import { getWeeklyData } from "@/lib/weekly-data";
-import { addWeeks, mondayOf, resolveWeekParam, weekLabel } from "@/lib/weeks";
+import {
+  addWeeks,
+  mondayOf,
+  monthLabel,
+  monthOfWeek,
+  quarterLabel,
+  quarterOfWeek,
+  resolveWeekParam,
+  weekLabel,
+} from "@/lib/weeks";
 import { toWeeklyDataFormValues } from "./state";
 import { WeeklyDataForm } from "./weekly-data-form";
 
@@ -41,6 +50,8 @@ export default async function DashboardDataPage({
   const nextWeek = addWeeks(week, 1);
   const data = await getWeeklyData(dashboard.id, week);
   const initialValues = toWeeklyDataFormValues(data);
+  const month = monthOfWeek(week);
+  const quarter = quarterOfWeek(week);
 
   return (
     <div className="space-y-8">
@@ -98,6 +109,8 @@ export default async function DashboardDataPage({
         key={`${dashboard.id}:${week}`}
         dashboardId={dashboard.id}
         week={week}
+        monthLabel={monthLabel(month)}
+        quarterLabel={quarterLabel(quarter)}
         initialValues={initialValues}
       />
     </div>
