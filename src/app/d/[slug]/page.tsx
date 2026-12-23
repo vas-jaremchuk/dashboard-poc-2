@@ -10,6 +10,7 @@ import { getDashboardBySlug } from "@/lib/dashboards";
 import { getHoursData } from "@/lib/hours-data";
 import { resolvePublicDashboardView, resolveSelectedWidget } from "@/lib/public-dashboard";
 import { getAdminSession, getViewerSession } from "@/lib/session";
+import { getStatusData } from "@/lib/status-data";
 import { viewerDashboardPath } from "@/lib/viewer-auth";
 import { ViewerEmailForm } from "./viewer-access";
 import { DashboardIdentity, PublicWidget, WidgetTabs } from "./widgets";
@@ -62,6 +63,7 @@ export default async function PublicDashboardPage({
 
   const selectedWidget = resolveSelectedWidget(view.widgets, query.widget);
   const hoursData = selectedWidget?.key === "hours" ? await getHoursData(view.dashboard.id) : null;
+  const statusData = selectedWidget?.key === "status" ? await getStatusData(view.dashboard.id) : null;
   const requestHeaders = await headers();
   const dashboardPath = viewerDashboardPath({
     host: requestHeaders.get("host") ?? "",
@@ -91,7 +93,7 @@ export default async function PublicDashboardPage({
                 widgets={view.widgets}
                 selectedKey={selectedWidget.key}
               />
-              <PublicWidget widget={selectedWidget} hoursData={hoursData} />
+              <PublicWidget widget={selectedWidget} hoursData={hoursData} statusData={statusData} />
             </>
           ) : (
             <p className="pt-7 text-muted">{NO_VISIBLE_WIDGETS_MESSAGE}</p>

@@ -6,6 +6,8 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { dashboards, widgetMonths, widgetQuarters, widgetWeeks } from "@/db/schema";
+import { validateStatusLine } from "@/lib/status-lines";
+import { STATUS_REQUIRED_MESSAGE } from "@/lib/status-messages";
 import {
   HOURS_TOTAL_MISMATCH_MESSAGE,
   INVALID_DB_HOURS_MESSAGE,
@@ -227,7 +229,17 @@ export function parseStatusLines(raw: string): string[] {
     .filter((line) => line.length > 0);
 }
 
-const statusLinesFieldSchema = z.string().transform((raw) => parseStatusLines(raw));
+const statusLinesFieldSchema = z.string().transform((raw, ctx) => {
+  const lines = parseStatusLines(raw);
+  for (const line of lines) {
+    const linkError = validateStatusLine(line);
+    if (linkError !== null) {
+      ctx.addIssue({ code: "custom", message: linkError });
+      return z.NEVER;
+    }
+  }
+  return lines;
+});
 
 /** Form validation: blank hours become null, status textareas become string arrays. */
 export const weeklyDataFormSchema = z.object({
@@ -339,6 +351,8 @@ export interface WeeklyDataDeps {
   getMonthRow(dashboardId: string, month: string): Promise<StoredWidgetMonth | null>;
   getQuarterRow(dashboardId: string, quarter: string): Promise<StoredWidgetQuarter | null>;
   dashboardExists(dashboardId: string): Promise<boolean>;
+  /** True when the dashboard already has a Status Updates row for the week. */
+  hasStatusUpdate(dashboardId: string, weekStart: string): Promise<boolean>;
   /**
    * Writes the Hours week row, the optional Status Updates week row, the month row and the quarter
    * row in one atomic statement.
@@ -406,6 +420,20 @@ export function defaultWeeklyDataDeps(): WeeklyDataDeps {
         .select({ id: dashboards.id })
         .from(dashboards)
         .where(eq(dashboards.id, dashboardId))
+        .limit(1);
+      return rows.length > 0;
+    },
+    async hasStatusUpdate(dashboardId, weekStart) {
+      const rows = await getDb()
+        .select({ id: widgetWeeks.id })
+        .from(widgetWeeks)
+        .where(
+          and(
+            eq(widgetWeeks.dashboardId, dashboardId),
+            eq(widgetWeeks.widgetType, "status"),
+            eq(widgetWeeks.weekStart, weekStart),
+          ),
+        )
         .limit(1);
       return rows.length > 0;
     },
@@ -552,8 +580,9 @@ export type WeeklyDataSaveResult =
 /**
  * Validates all fields and the three Hours totals, checks the dashboard exists and writes the
  * week, month and quarter rows together. Empty hours fields are stored as null; empty status lines
- * are dropped. When all three Status fields are empty, no Status Updates row is written so Hours
- * can be saved for a week that has no status update.
+ * are dropped. When all three Status fields are empty on a week with no status update yet, no
+ * Status Updates row is written so Hours can be saved for that week. Emptying all three fields of
+ * an existing status update is refused so a saved update is not silently erased.
  */
 export async function saveWeeklyData(
   dashboardId: string,
@@ -609,6 +638,16 @@ export async function saveWeeklyData(
   };
   const hasStatus =
     statusData.completed.length > 0 || statusData.in_progress.length > 0 || statusData.planned.length > 0;
+  if (!hasStatus && (await deps.hasStatusUpdate(dashboardId, weekStart))) {
+    return {
+      ok: false,
+      fieldErrors: {
+        statusCompleted: STATUS_REQUIRED_MESSAGE,
+        statusInProgress: STATUS_REQUIRED_MESSAGE,
+        statusPlanned: STATUS_REQUIRED_MESSAGE,
+      },
+    };
+  }
   const status = hasStatus ? statusData : null;
   const month = monthOfWeek(weekStart);
   const quarter = quarterOfWeek(weekStart);

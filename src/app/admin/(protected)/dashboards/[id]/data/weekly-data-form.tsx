@@ -1,6 +1,11 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import {
+  STATUS_LABEL_COMPLETED,
+  STATUS_LABEL_IN_PROGRESS,
+  STATUS_LABEL_PLANNED,
+} from "@/lib/status-messages";
 import { saveWeeklyDataAction } from "./actions";
 import { initialWeeklyDataFormState, type WeeklyDataFieldErrors, type WeeklyDataFormValues } from "./state";
 
@@ -39,11 +44,11 @@ const RETAINER_FIELDS = [
   { field: "remaining", label: "Remaining hours", allowNegative: true },
 ] as const satisfies ReadonlyArray<{ field: FormField; label: string; allowNegative?: boolean }>;
 
-const STATUS_FIELD_LABELS = {
-  statusCompleted: "Completed",
-  statusInProgress: "In progress",
-  statusPlanned: "Planned",
-} as const;
+const STATUS_FIELDS = [
+  { field: "statusCompleted", label: STATUS_LABEL_COMPLETED },
+  { field: "statusInProgress", label: STATUS_LABEL_IN_PROGRESS },
+  { field: "statusPlanned", label: STATUS_LABEL_PLANNED },
+] as const satisfies ReadonlyArray<{ field: FormField; label: string }>;
 
 function FieldError({ id, label, message }: { id: string; label?: string; message: string | undefined }) {
   if (!message) return null;
@@ -136,24 +141,40 @@ function HoursFields({
   );
 }
 
-function SectionFieldErrors({
-  labels,
-  fieldErrors,
+function StatusTextArea({
+  field,
+  label,
+  value,
+  onChange,
+  error,
+  helpId,
 }: {
-  labels: Record<string, string>;
-  fieldErrors: WeeklyDataFieldErrors;
+  field: FormField;
+  label: string;
+  value: string;
+  onChange: (field: FormField, value: string) => void;
+  error: string | undefined;
+  helpId: string;
 }) {
+  const id = `weekly-${field}`;
+  const errorId = `weekly-${field}-error`;
   return (
-    <>
-      {Object.entries(labels).map(([field, label]) => (
-        <FieldError
-          key={field}
-          id={`weekly-${field}-error`}
-          label={label}
-          message={fieldErrors[field as FormField]}
-        />
-      ))}
-    </>
+    <div>
+      <label htmlFor={id} className={labelClass}>
+        {label}
+      </label>
+      <textarea
+        id={id}
+        name={field}
+        rows={4}
+        value={value}
+        onChange={(event) => onChange(field, event.target.value)}
+        className={inputClass}
+        aria-invalid={error !== undefined}
+        aria-describedby={error ? errorId : helpId}
+      />
+      <FieldError id={errorId} message={error} />
+    </div>
   );
 }
 
@@ -261,13 +282,24 @@ export function WeeklyDataForm({
 
       <section className="rounded border border-gray-200 bg-white p-5">
         <h2 className="text-lg font-medium text-gray-900">Status Updates</h2>
-        <p className="mt-1 text-sm text-gray-600">
-          The Status Updates fields for this week are added in RD-12.
+        <p id="weekly-status-help" className="mt-1 text-xs text-gray-500">
+          One item per line. Each non-empty line is saved as one item. Links can be written as
+          [title](https://example.com) with an http or https URL. Leave one or two fields empty if needed. A
+          week with no status update yet can save Hours only.
         </p>
-        <input type="hidden" name="statusCompleted" value={values.statusCompleted} readOnly />
-        <input type="hidden" name="statusInProgress" value={values.statusInProgress} readOnly />
-        <input type="hidden" name="statusPlanned" value={values.statusPlanned} readOnly />
-        <SectionFieldErrors labels={STATUS_FIELD_LABELS} fieldErrors={fieldErrors} />
+        <div className="mt-4 grid max-w-5xl grid-cols-3 gap-4">
+          {STATUS_FIELDS.map(({ field, label }) => (
+            <StatusTextArea
+              key={field}
+              field={field}
+              label={label}
+              value={values[field]}
+              onChange={setField}
+              error={fieldErrors[field]}
+              helpId="weekly-status-help"
+            />
+          ))}
+        </div>
       </section>
 
       <div className="flex items-center gap-4">

@@ -116,8 +116,8 @@ Quarter tab design. Not used: "Period to date" and the monthly breakdown.
 
 ### Status Updates & Planned Work
 
-* Entered per week: three text fields, Completed, In progress and Planned, with one bullet per line. In a status update, one or two fields can be empty, but not all three. Links can be written as [title](url).
-* Public view: the selected week, defaulting to the latest week with data, with a week picker for earlier weeks. An empty field shows "No updates" under its heading.
+* Entered per week: three text fields, Completed, In progress and Planned, with one bullet per line. In a status update, one or two fields can be empty, but not all three; emptying all three fields of an existing update is refused. A week with no status update yet can save all three status fields empty and save Hours only, writing no status row. Links can be written as [title](url) and must be absolute http or https URLs.
+* Public view: the selected week, defaulting to the latest week with data, with a week picker for earlier weeks. An empty field shows "No updates" under its heading, and a week with no status data shows "No update for this week.".
 
 Design. Not used: the Weekly and Monthly tabs. The sections are Completed, In progress and Planned.
 
